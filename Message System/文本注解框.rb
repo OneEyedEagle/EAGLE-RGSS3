@@ -4,9 +4,9 @@
 #  【组件-位图绘制转义符文本 by老鹰】之下
 #==============================================================================
 $imported ||= {}
-$imported["EAGLE-HelpDetailWindow"] = "1.0.0"
+$imported["EAGLE-HelpDetailWindow"] = "1.0.1"
 #=============================================================================
-# - 2026.11.30.21 
+# - 2026.12.1.23 
 #=============================================================================
 # - 本插件新增了全局显示在屏幕上的注解文本框，可对文本中的词语进一步解释。
 #=============================================================================
@@ -563,9 +563,9 @@ class Scene_Base
   end
   
   # 更新画面
-  alias eagle_helpkey_update update
-  def update
-    eagle_helpkey_update
+  alias eagle_helpkey_update_basic update_basic
+  def update_basic
+    eagle_helpkey_update_basic
     HELP_DETAIL.update
   end
   
