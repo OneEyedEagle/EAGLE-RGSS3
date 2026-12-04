@@ -4,9 +4,9 @@
 #  【组件-位图绘制转义符文本 by老鹰】之下
 #==============================================================================
 $imported ||= {}
-$imported["EAGLE-HelpDetailWindow"] = "1.0.1"
+$imported["EAGLE-HelpDetailWindow"] = "1.0.2"
 #=============================================================================
-# - 2026.12.1.23 
+# - 2026.12.2.21 
 #=============================================================================
 # - 本插件新增了全局显示在屏幕上的注解文本框，可对文本中的词语进一步解释。
 #=============================================================================
@@ -151,6 +151,7 @@ WINDOW_MAX_W = Graphics.width * 2 / 3
     @sprite_hint ||= Sprite_HelpKeyHint.new
     @state ||= :wait
     @clear_count ||= 120
+    @bind_obj = nil
     @flag_show = false
   end
   
@@ -171,11 +172,19 @@ WINDOW_MAX_W = Graphics.width * 2 / 3
     return true
   end
 
+  # 设置之后增加的注解的绑定对象（窗口或精灵）
+  #  （若绑定对象隐藏或关闭，注解会自动删除）
+  def self.bind_obj(obj)
+    @bind_obj = obj
+  end
+
   # 增加需要显示的注解
-  def self.add(obj, key)
+  def self.add(key, obj=nil)
+    if @bind_obj and (@bind_obj.is_a?(Window) or @bind_obj.is_a?(Sprite))
+      obj = @bind_obj 
+    end
     @help_keywords << [obj, key]
   end
-  
   # 删除指定的注释
   def self.delete(obj=nil)
     if obj
@@ -482,7 +491,7 @@ class Window_Base
   def process_escape_character(code, text, pos)
     if code.upcase == "HELP"
       t = obtain_escape_param_helpkey_str(text)
-      HELP_DETAIL.add(self, t)
+      HELP_DETAIL.add(t, self)
     else
       eagle_helpkey_process_escape_character(code, text, pos)
     end
@@ -499,7 +508,9 @@ end
 #===============================================================================
 # ○ 兼容【组件-位图绘制转义符文本 by老鹰】
 #  特别的，该类所使用的标识符不是对象本身，而是类名，
-#  故如果需要删除添加的词语，则请用 HELP_DETAIL.delete(Process_DrawTextEX)
+#    故如果需要删除添加的词语，则请用 HELP_DETAIL.delete(Process_DrawTextEX)
+#  或者，可以在绘制前使用 HELP_DETAIL.bind_obj(obj) 设置全局绑定对象，
+#    这样，也能和默认 draw_text_ex 一样，在窗口关闭时自动删除了。
 #===============================================================================
 class Process_DrawTextEX
   # 控制符的处理
@@ -507,7 +518,7 @@ class Process_DrawTextEX
   def process_escape_character(code, text, pos)
     if code.upcase == "HELP"
       t = obtain_escape_param_helpkey_str(text)
-      HELP_DETAIL.add(self.class, t) if pos[:flag_draw]
+      HELP_DETAIL.add(t,self.class) if pos[:flag_draw]
     else
       eagle_helpkey_process_escape_character(code, text, pos)
     end

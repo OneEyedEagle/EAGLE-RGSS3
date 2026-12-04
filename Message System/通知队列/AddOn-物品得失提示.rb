@@ -3,9 +3,9 @@
 # ※ 本插件需要放置在【通知队列 by老鹰】之下
 #==============================================================================
 $imported ||= {}
-$imported["EAGLE-MessageHint-GetItem"] = "1.0.3"
+$imported["EAGLE-MessageHint-GetItem"] = "1.1.0"
 #==============================================================================
-# - 2024.12.3.2 删去更换装备时的物品得失提示
+# - 2026.12.4.23 现在短时间内反复获得物品和金钱，会自动在旧通知中更新了
 #==============================================================================
 # - 本插件基于【通知队列】，新增了自动处理的物品得失提示。
 #   具体设置请见【通知队列】脚本中的注释。
@@ -84,6 +84,60 @@ module MESSAGE_HINT
   # 角色离队时
   PARTY_OUT_TEXT = "<name> 离队"
 
+  
+  #--------------------------------------------------------------------------
+  # ● 新增获得j金钱的通知
+  #  特殊处理：如多次获得金钱，会自动合并为一条
+  #--------------------------------------------------------------------------
+  # ps[:text] = ""
+  def self.add_gain_gold(ps, id="default")
+    @data[id] ||= Spriteset_EagleHint.new(id)
+    d = @data[id].find_data { |d| d[:item] == ps[:item] }
+    if d
+      ps[:amount] = d[:amount] + ps[:amount] 
+    else
+      s = @data[id].find_sprite { |s| s.params[:item] == ps[:item] }
+      ps[:amount] = s.params[:amount] + ps[:amount] if s
+    end
+    t = ps[:amount]>0 ? GOLD_GAIN_TEXT : GOLD_LOSE_TEXT
+    t = t.dup
+    t.gsub! ( /<v>/ ) { ps[:amount].abs }
+    t.gsub! ( /<G>/ ) { Vocab.currency_unit }
+    ps[:text] = t
+    if s
+      s.redraw(ps)
+      @data[id].reset_move_out
+    else
+      add(ps, id)
+    end
+  end
+  #--------------------------------------------------------------------------
+  # ● 新增获得物品的通知
+  #  特殊处理：如多次获得同一物品，会自动合并为一条
+  #--------------------------------------------------------------------------
+  # ps[:text] = ""
+  def self.add_gain_item(ps, id="default")
+    @data[id] ||= Spriteset_EagleHint.new(id)
+    d = @data[id].find_data { |d| d[:item] == ps[:item] }
+    if d
+      ps[:amount] = d[:amount] + ps[:amount] 
+    else
+      s = @data[id].find_sprite { |s| s.params[:item] == ps[:item] }
+      ps[:amount] = s.params[:amount] + ps[:amount] if s
+    end
+    t = ps[:amount]>0 ? ITEM_GAIN_TEXT : ITEM_LOSE_TEXT
+    t = t.dup
+    t.gsub! ( /<icon>/ ) { ps[:item].icon_index }
+    t.gsub! ( /<name>/ ) { ps[:item].name }
+    t.gsub! ( /<v>/ )    { ps[:amount].abs }
+    ps[:text] = t
+    if s
+      s.redraw(ps)
+      @data[id].reset_move_out
+    else
+      add(ps, id)
+    end
+  end
 end  # 不要删
 #===============================================================================
 # ○ Game_Party
@@ -133,12 +187,9 @@ class Game_Party < Game_Unit
     sid = MESSAGE_HINT::DEF_FUNC_GOLD
     if sid == 0 || $game_switches[sid] == true
       ps = {}
-      t = amount>0 ? MESSAGE_HINT::GOLD_GAIN_TEXT : MESSAGE_HINT::GOLD_LOSE_TEXT
-      t = t.dup
-      t.gsub! ( /<v>/ ) { amount.abs }
-      t.gsub! ( /<G>/ ) { Vocab.currency_unit }
-      ps[:text] = t
-      MESSAGE_HINT.add(ps, MESSAGE_HINT::DEF_FUNC_ID)
+      ps[:item] = "gold"
+      ps[:amount] = amount
+      MESSAGE_HINT.add_gain_gold(ps, MESSAGE_HINT::DEF_FUNC_ID)
     end
   end
   #--------------------------------------------------------------------------
@@ -154,13 +205,9 @@ class Game_Party < Game_Unit
     sid = MESSAGE_HINT::DEF_FUNC_ITEM
     if sid == 0 || $game_switches[sid] == true
       ps = {}
-      t = amount>0 ? MESSAGE_HINT::ITEM_GAIN_TEXT : MESSAGE_HINT::ITEM_LOSE_TEXT
-      t = t.dup
-      t.gsub! ( /<icon>/ ) { item.icon_index }
-      t.gsub! ( /<name>/ ) { item.name }
-      t.gsub! ( /<v>/ )    { amount.abs }
-      ps[:text] = t
-      MESSAGE_HINT.add(ps, MESSAGE_HINT::DEF_FUNC_ID)
+      ps[:item] = item
+      ps[:amount] = amount
+      MESSAGE_HINT.add_gain_item(ps, MESSAGE_HINT::DEF_FUNC_ID)
     end
   end
   #--------------------------------------------------------------------------
