@@ -4,9 +4,9 @@
 #  【组件-位图绘制转义符文本 by老鹰】之下
 #==============================================================================
 $imported ||= {}
-$imported["EAGLE-HelpDetailWindow"] = "1.0.3"
+$imported["EAGLE-HelpDetailWindow"] = "1.0.4"
 #=============================================================================
-# - 2026.12.6.11 随位图绘制转义符文本更新
+# - 2026.12.6.22 随位图绘制转义符文本更新
 #=============================================================================
 # - 本插件新增了全局显示在屏幕上的注解文本框，可对文本中的词语进一步解释。
 #=============================================================================
@@ -187,6 +187,11 @@ WINDOW_DIR_IN = 0
 WINDOW_DIR_OUT = 0 
 # 特别的，你可以通过 alias 某个 Scene 的 help_detail_win_dir 方法，
 #  单独调整窗口在该Scene中的放置及移出模式。
+
+#-------------------------------------------------------------
+#  ※ 其它
+#
+#  在脚本最后针对个别 Scene ，设置了不同UI摆放方式，可供需要自定义的人员参考。
 
 #-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=
 #                      - 设置结束，以下内容请不要修改！ -
@@ -408,7 +413,7 @@ class Window_HelpDetail < Window_Base
     if text
       text.scan(/\\help\[(.+?)\]/) { |m| @help_keywords << m[0] }
       t2 = HELP_DETAIL::TEXT_SHOW_ORIG_DTEX.clone
-      text = text.gsub(/\\help\[(.+?)\]/) { t2.gsub!(/<key>/){t} }
+      text = text.gsub(/\\help\[(.+?)\]/) { t2.gsub!(/<key>/){ $1 } }
     end
     params = { :font_size => HELP_DETAIL::TEXT_WINDOW_FONT_SIZE,
       :w => HELP_DETAIL::WINDOW_MAX_W }
@@ -740,5 +745,55 @@ class Scene_MenuBase < Scene_Base
     HELP_DETAIL.clear
     HELP_DETAIL.hide
     eagle_helpkey_on_actor_change
+  end
+end
+
+#===============================================================================
+# ○ Scene_Map
+#===============================================================================
+class Scene_Map < Scene_Base
+  # 按键提示UI的xyz
+  def help_detail_ui_xyzo(sprite)
+    return 0, Graphics.height-170, HELP_DETAIL::HELP_UI_Z, 7
+  end 
+
+  # 注解窗口的xyz
+  def help_detail_win_xyzo
+    return 12, Graphics.height-172, HELP_DETAIL::WINDOW_Z, 1
+  end
+  # 注解窗口的移入移出模式
+  def help_detail_win_in_out
+    return 0, 0
+  end
+  # 注解窗口的堆叠方向
+  def help_detail_win_dir
+    return 1, 1
+  end
+end
+
+#===============================================================================
+# ○ Scene_Battle
+#===============================================================================
+class Scene_Battle < Scene_Base
+  # 按键提示UI的xyz
+  def help_detail_ui_xyzo(sprite)
+    return Graphics.width, Graphics.height-170, HELP_DETAIL::HELP_UI_Z, 9
+  end 
+  # 按键提示UI的移入移出模式
+  def help_detail_ui_in_out
+    return 1, 1
+  end 
+
+  # 注解窗口的xyz
+  def help_detail_win_xyzo
+    return Graphics.width - 12, Graphics.height-172, HELP_DETAIL::WINDOW_Z, 3
+  end
+  # 注解窗口的移入移出模式
+  def help_detail_win_in_out
+    return 0, 0
+  end
+  # 注解窗口的堆叠方向
+  def help_detail_win_dir
+    return 1, 1
   end
 end

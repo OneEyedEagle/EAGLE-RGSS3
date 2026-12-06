@@ -3,9 +3,9 @@
 # ※ 本插件需要放置在【组件-通用方法汇总 by老鹰】之下
 #==============================================================================
 $imported ||= {}
-$imported["EAGLE-StateEX"] = "1.6.3"
+$imported["EAGLE-StateEX"] = "1.6.4"
 #==============================================================================
-# - 2026.11.29.0 优化注释
+# - 2026.12.6.16 修复get_states_no_tag方法无效的bug
 #==============================================================================
 #
 # - 由于在默认的 Game_BattlerBase 中，@states 存储了角色当前全部状态的ID，
@@ -1632,7 +1632,7 @@ class Game_Battler < Game_BattlerBase
   # 获取不含标签的状态数组
   def get_states_no_tag(tag, timing=nil)
     s1 = @states.uniq.select { |sid| !$data_states[sid].tag?(tag) }
-    s2 = @states_ex.select { |data| data.tag?(tag) }
+    s2 = @states_ex.select { |data| !data.tag?(tag) }
     (s1 + s2).select { |_s| check_state_timing?(_s, timing) }
   end
   # 判定指定状态是否在 timing 时执行计数减一
