@@ -6,9 +6,9 @@
 #  【组件-形状绘制 by老鹰】之下
 #==============================================================================
 $imported ||= {}
-$imported["EAGLE-AbilityLearn"] = "1.8.4"
+$imported["EAGLE-AbilityLearn"] = "1.8.5"
 #==============================================================================
-# - 2026.9.27.21 优化等级显示及升级进度UI
+# - 2026.12.5.21 随位图绘制转义符文本更新
 #==============================================================================
 # - 本插件新增了每个角色的能力学习界面（仿【霓虹深渊】）
 #------------------------------------------------------------------------------
@@ -914,22 +914,22 @@ module ABILITY_LEARN
     elsif armor_id && armor_id > 0
       obj = $data_armors[armor_id]
     end
-    t += "\\ln >> " + obj.description.gsub("\r\n") { "\n    " } if obj
+    t += "\\lmn >> " + obj.description.gsub("\r\n") { "\n    " } if obj
     # 第三行显示附加的八维属性值
     _t = get_token_help_params(actor_id, token_id)
-    t += "\\ln >> " + _t if _t != ""
+    t += "\\lmn >> " + _t if _t != ""
     # 第四行显示脚本中的:help
     _t = get_token_help_raw(actor_id, token_id)
-    t += "\\ln >> " + _t if _t != ""
+    t += "\\lmn >> " + _t if _t != ""
     # 第五行以后显示学习或升级的前置要求
     #  对于 ap=-1 的能力，如果不满足前置条件，则显示 激活要求
     #  对于 ap>=0 的能力，如果还没解锁，则显示 学习要求
     if (no_unlock?(token_id) ? !can_unlock?(token_id) : !unlock?(token_id))
       _t = get_token_help_pre(actor_id, token_id)
-      t += "\\ln" + _t if _t != ""
+      t += "\\lmn" + _t if _t != ""
     else
       _t = get_token_help_levelup(actor_id, token_id)
-      t += "\\ln" + _t if _t != ""
+      t += "\\lmn" + _t if _t != ""
     end
     return t
   end
@@ -1293,7 +1293,7 @@ class << ABILITY_LEARN
     # 能力解锁提示文本的精灵
     @sprite_unlock = Sprite_AbilityLearn_Unlock.new
     @sprite_unlock.z = @sprite_bg.z + 90
-    @count_unlock = 0
+    @count_unlock = @count_unlock_last = 0
     @max_unlock = ABILITY_LEARN::KEYHINT_COUNT
     
     # 能力激活状态提示文本的精灵
@@ -1686,7 +1686,8 @@ class << ABILITY_LEARN
         @sprite_active.visible = true
       end
       @count_unlock = 0
-    else
+    elsif @count_unlock != @count_unlock_last 
+      @count_unlock_last = @count_unlock
       v =  @count_unlock * 1.0 / @max_unlock
       @sprite_unlock.redraw(@selected_token, v, @type_unlock)
     end

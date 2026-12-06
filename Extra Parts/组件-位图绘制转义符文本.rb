@@ -2,9 +2,9 @@
 # ■ 组件-位图绘制转义符文本 by 老鹰（http://oneeyedeagle.lofter.com/）
 #==============================================================================
 $imported ||= {}
-$imported["EAGLE-DrawTextEX"] = "1.1.4"
+$imported["EAGLE-DrawTextEX"] = "1.1.5"
 #==============================================================================
-# - 2026.10.18.11 修复同一行内的竖直对齐方式不同的bug
+# - 2026.12.6.11 新增绘制参数转义符
 #==============================================================================
 # - 本插件提供了在位图上绘制转义符文本的方法
 #------------------------------------------------------------------------------
@@ -12,11 +12,14 @@ $imported["EAGLE-DrawTextEX"] = "1.1.4"
 #
 =begin
 
-d = Process_DrawTextEX.new(text[, params, bitmap]) # ①
-# 可用 d.width 与 d.height 获取文字占据的宽度和高度
-# d.bind_bitmap(bitmap[, dispose_old]) # ②（可选）
-d.run   # ③
-# 可用 d.escapes 读取其中未生效的转义符及其参数文本串 # ④（可选）
+# ① 创建一个文字绘制的实例对象
+d = Process_DrawTextEX.new(text[, params, bitmap])
+# 此时可调用 d.width 与 d.height 获取文字绘制后将占据的宽度和高度
+# ②（可选）重新绑定要绘制文字于其上的位图
+d.bind_bitmap(bitmap[, dispose_old])
+# ③ 实际进行绘制
+d.run
+# ④（可选）可用 d.escapes 读取其中未生效的转义符及其参数文本串
 
 =end
 # 
@@ -31,12 +34,33 @@ d.run   # ③
 #    ※ 扩展的转义符：
 #
 #      \c → 可以 \c[数字] 使用默认索引颜色，
-#            可以 \c[r数字g数字b数字a数字] 直接编写颜色，
+#            若使用了【组件-通用方法汇总】，可以 \c[r数字g数字b数字a数字] 设置颜色，
 #            其中 rgba 四个参数最少需设置一个，未设置的取默认值 255 。
 #
 #    ※ 额外新增的转义符：
 #
-#      \ln → 在当前行底部绘制横线，同时进行换行
+#      \fi[v] → 若 v 为 1，则之后的文字启用 斜体，若 v 为 -1，则关闭 斜体。
+#
+#      \fb[v] → 若 v 为 1，则之后的文字启用 加粗，若 v 为 -1，则关闭 加粗。
+#
+#      \fs[v] → 若 v 为 1，则之后的文字启用 阴影，若 v 为 -1，则关闭 阴影。
+#
+#      \fo[c] → 之后的文字启用 描边，其中 c 为索引颜色，或 r数字g数字b数字a数字
+#              若 c 为 -1 ，则为关闭 描边。
+#
+#      \fk[v] → 之后的文字启用 破碎，其中 v 为破碎概率（百分比，数字越大，破碎效果越明显）
+#              （文字破碎请参考 http://www.whiteflute.org/wfrgss/）
+#              若 v 为 -1 ，则为关闭 破碎。
+#
+#      \fd[c] → 之后的文字绘制删除线，其中 c 为索引颜色，或 r数字g数字b数字a数字
+#              若 c 为 -1 ，则为关闭绘制删除线。
+#
+#      \fu[c] → 之后的文字绘制下划线，其中 c 为索引颜色，或 r数字g数字b数字a数字
+#              若 c 为 -1 ，则为关闭绘制下划线。
+#
+#      \ln  → 在当前行底部绘制横线（与当前行文字等宽），同时进行换行。
+#
+#      \lmn → 在当前行底部绘制横线（文字最大宽度），同时进行换行。
 #
 #      \lb[text] → 为 text 文本绘制矩形背景（该绘制无法跨行）。
 #                  若使用了【组件-形状绘制2】，则改为绘制圆角矩形。
@@ -146,7 +170,7 @@ class Process_DrawTextEX
     result.gsub!(/\eN\[(\d+)\]/i) { actor_name($1.to_i) }
     result.gsub!(/\eP\[(\d+)\]/i) { party_member_name($1.to_i) }
     result.gsub!(/\eG/i)          { Vocab::currency_unit }
-    result.gsub!(/\eLB\[(.*?)\]/i){ "\eLA "+$1+" \eLD" }
+    result.gsub!(/\eLB\[(.*?)\]/i){ "\eLA\e} "+$1+" \e{\eLD" }
     result
   end
   # 获取第 n 号角色的名字
@@ -283,7 +307,11 @@ class Process_DrawTextEX
   def process_normal_character(c, pos)
     r = @bitmap.text_size(c); w = r.width; h = r.height
     process_draw_before(pos[:x], pos[:y], w, h, pos)
-    @bitmap.draw_text(pos[:x], pos[:y], w * 2, h, c) if pos[:flag_draw]
+    if pos[:flag_draw]
+      process_draw_others_before(pos[:x], pos[:y], w, h, pos)
+      @bitmap.draw_text(pos[:x], pos[:y], w * 2, h, c)
+      process_draw_others_after(pos[:x], pos[:y], w, h, pos)
+    end
     process_draw_after(pos[:x], pos[:y], w, h, pos)
   end
 
@@ -315,6 +343,33 @@ class Process_DrawTextEX
     end
   end
 
+  # 绘制其它内容（文字绘制前）
+  def process_draw_others_before(x, y, w, h, pos)
+  end
+  # 绘制其它内容（文字绘制后）
+  def process_draw_others_after(x, y, w, h, pos)
+    if pos[:fk] # 文字破碎
+      v = pos[:fk]
+      if v >= 100
+        @bitmap.clear_rect(x, y, w, h)
+      else 
+        for xi in x...(x + w)
+          for yi in y...(y + h)
+            c = @bitmap.get_pixel(xi, yi)
+            next if c.alpha == 0
+            @bitmap.set_pixel(xi, yi, Color.new(255,255,255, 0)) if rand(100) < v
+          end
+        end
+      end
+    end
+    if pos[:fd]  # 绘制删除线
+      @bitmap.fill_rect(x, y+h/2-1, w, 1, pos[:fd])
+    end
+    if pos[:fu]  # 绘制下划线
+      @bitmap.fill_rect(x, y+h-1, w, 1, pos[:fu])
+    end
+  end
+
   # 处理控制符指定的图标绘制
   def process_draw_icon(icon_index, pos)
     w = 24; h = 24
@@ -341,10 +396,18 @@ class Process_DrawTextEX
     when 'C'
       c = text_color_ex(obtain_escape_param_string(text))
       change_color(c, !@params[:trans])
+    when 'FI';   set_draw_params_fi(obtain_escape_param_string(text), pos)
+    when 'FB';   set_draw_params_fb(obtain_escape_param_string(text), pos)
+    when 'FS';   set_draw_params_fs(obtain_escape_param_string(text), pos)
+    when 'FO';   set_draw_params_fo(obtain_escape_param_string(text), pos)
+    when 'FK';   set_draw_params_fk(obtain_escape_param_string(text), pos)
+    when 'FD';   set_draw_params_fd(obtain_escape_param_string(text), pos)
+    when 'FU';   set_draw_params_fu(obtain_escape_param_string(text), pos)
     when 'I';    process_draw_icon(obtain_escape_param(text), pos)
     when '{';    make_font_bigger
     when '}';    make_font_smaller
-    when 'LN';   process_new_line_with_line(text, pos)
+    when 'LN';   process_new_line_with_line(text, pos, false)
+    when 'LMN';  process_new_line_with_line(text, pos, true)
     when 'LC';   process_label_color(obtain_escape_param_string(text))
     when 'LA';   process_label1(text, pos)
     when 'LD';   process_label2(text, pos)
@@ -411,6 +474,49 @@ class Process_DrawTextEX
     Cache.system("Window").get_pixel(64 + (n % 8) * 8, 96 + (n / 8) * 8)
   end
 
+  # 设置斜体（-1时为不绘制）
+  def set_draw_params_fi(t, pos)
+    return @bitmap.font.italic = false if t == "-1"
+    @bitmap.font.italic = true 
+  end
+
+  # 设置加粗（-1时为不绘制）
+  def set_draw_params_fb(t, pos)
+    return @bitmap.font.bold = false if t == "-1"
+    @bitmap.font.bold = true 
+  end
+
+  # 设置阴影（-1时为不绘制）
+  def set_draw_params_fs(t, pos)
+    return @bitmap.font.shadow = false if t == "-1"
+    @bitmap.font.shadow = true 
+  end
+
+  # 设置描边（-1时为不绘制）
+  def set_draw_params_fo(t, pos)
+    return @bitmap.font.outline = false if t == "-1"
+    @bitmap.font.outline = true
+    @bitmap.font.out_color = text_color_ex(t)
+  end
+
+  # 设置破碎（-1时为不绘制）
+  def set_draw_params_fk(t, pos)
+    return pos[:fk] = nil if t == "-1"
+    pos[:fk] = t.to_i
+  end
+
+  # 设置删除线（-1时为不绘制）
+  def set_draw_params_fd(t, pos)
+    return pos[:fd] = nil if t == "-1"
+    pos[:fd] = text_color_ex(t)
+  end
+
+  # 设置下划线（-1时为不绘制）
+  def set_draw_params_fu(t, pos)
+    return pos[:fu] = nil if t == "-1"
+    pos[:fu] = text_color_ex(t)
+  end
+
   # 放大字体尺寸
   def make_font_bigger
     @bitmap.font.size += 4 if @bitmap.font.size < 64
@@ -421,12 +527,17 @@ class Process_DrawTextEX
   end
 
   # 底部绘制横线并换行
-  def process_new_line_with_line(text, pos)
+  def process_new_line_with_line(text, pos, max_width=false)
     dy = 4 + @params[:lhd]
     if pos[:flag_draw]
-      _x = pos[:x_new_start]
+      if max_width == false
+        _x = pos[:x_new_start]
+        _w = pos[:x] - _x  # 与当前行文字等宽
+      else
+        _x = pos[:x_new]
+        _w = self.width # 与文字区域宽度等宽
+      end
       _y = pos[:y] + pos[:h]
-      _w = pos[:x] - _x
       @bitmap.fill_rect(_x, _y+dy, _w, 1, Color.new(255,255,255,150))
       dy += 1 + 4
     else
