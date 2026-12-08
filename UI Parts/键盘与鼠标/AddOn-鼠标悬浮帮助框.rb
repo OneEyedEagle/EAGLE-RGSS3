@@ -6,9 +6,9 @@
 #  【组件-位图绘制转义符文本 by老鹰】与【组件-位图绘制窗口皮肤 by老鹰】之下
 #==============================================================================
 $imported ||= {}
-$imported["EAGLE-MouseEXHelp"] = "1.0.2"
+$imported["EAGLE-MouseEXHelp"] = "1.0.3"
 #=============================================================================
-# - 2026.11.15.22 修复地图事件无法显示文本的bug
+# - 2026.12.8.22 增加停留时长的设置
 #=============================================================================
 # - 本插件新增了全局显示在鼠标指针旁的帮助文本
 #=============================================================================
@@ -26,10 +26,10 @@ module MOUSE_EX
 #
 #    其中 params 为以下参数组的 Hash ：
 #
-#      :bg => 0        # 对话框背景类型（0普通 1暗色 2透明 -1纯暗色）
+#      :bg => 0        # 文本框背景类型（0普通 1暗色 2透明 -1纯暗色）
 #                        如果使用了【组件-形状绘制2】，则-1纯暗色将绘制圆角矩形。
 #
-#      :skin => 0      # 对话框窗口皮肤的索引（数字）或 图片名称（字符串）
+#      :skin => 0      # 文本框窗口皮肤的索引（数字）或 图片名称（字符串）
 #
 #      :w => 数字      # 文字的最大宽度
 #                        若未设置，则不会自动换行
@@ -37,6 +37,8 @@ module MOUSE_EX
 #      :font => 数字   # 文字大小
 #
 #      :id => 数字或字符串  # 用来区分需要同时显示的不同文本
+#
+#      :t => 数字      # 鼠标停留该帧数后，才显示文本（默认 0）
 #
 #      :pos => 如果固定摆放在屏幕上，而不跟随鼠标移动，请设置该Hash。
 #
@@ -447,7 +449,17 @@ module MOUSE_OBJECT
   #--------------------------------------------------------------------------
   def set_mouse_help(text, rect=nil, params={})
     @mouse_help ||= []
+    params = check_mouse_help_params(params)
     @mouse_help.push([text, rect, params])
+  end
+  #--------------------------------------------------------------------------
+  # ● 设置鼠标帮助文本的参数组
+  #--------------------------------------------------------------------------
+  def check_mouse_help_params(params)
+    params[:t]     ||= 0
+    params[:t_count] = 0
+    params[:last_select_f] = 0
+    params
   end
   #--------------------------------------------------------------------------
   # ● 更新鼠标帮助文本
@@ -457,6 +469,15 @@ module MOUSE_OBJECT
     return if self.is_a?(Window) and !self.mouse_in?
     data = get_mouse_help(MOUSE_EX.x, MOUSE_EX.y)
     if data
+      if Graphics.frame_count - data[2][:last_select_f] > 300
+        data[2][:t_count] = 0
+      end
+      data[2][:last_select_f] = Graphics.frame_count
+      if data[2][:t] > 0 and data[2][:t_count] < data[2][:t]
+        data[2][:t_count] += 1
+        return
+      end
+      data[2][:t_count] = 0
       MOUSE_EX.show_help(data[0], data[2])
       return 
     end
