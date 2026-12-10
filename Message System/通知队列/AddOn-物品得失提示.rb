@@ -3,9 +3,9 @@
 # ※ 本插件需要放置在【通知队列 by老鹰】之下
 #==============================================================================
 $imported ||= {}
-$imported["EAGLE-MessageHint-GetItem"] = "1.1.0"
+$imported["EAGLE-MessageHint-GetItem"] = "1.1.1"
 #==============================================================================
-# - 2026.12.4.23 现在短时间内反复获得物品和金钱，会自动在旧通知中更新了
+# - 2026.12.10.21 现在获得和失去，会分别在两条旧通知中更新
 #==============================================================================
 # - 本插件基于【通知队列】，新增了自动处理的物品得失提示。
 #   具体设置请见【通知队列】脚本中的注释。
@@ -92,11 +92,12 @@ module MESSAGE_HINT
   # ps[:text] = ""
   def self.add_gain_gold(ps, id="default")
     @data[id] ||= Spriteset_EagleHint.new(id)
-    d = @data[id].find_data { |d| d[:item] == ps[:item] }
+    d = @data[id].find_data {|d|d[:item] == ps[:item] && d[:type] == ps[:type] }
     if d
       ps[:amount] = d[:amount] + ps[:amount] 
     else
-      s = @data[id].find_sprite { |s| s.params[:item] == ps[:item] }
+      s = @data[id].find_sprite { |s| s.params[:item] == ps[:item] &&
+        s.params[:type] == ps[:type] }
       ps[:amount] = s.params[:amount] + ps[:amount] if s
     end
     t = ps[:amount]>0 ? GOLD_GAIN_TEXT : GOLD_LOSE_TEXT
@@ -118,11 +119,12 @@ module MESSAGE_HINT
   # ps[:text] = ""
   def self.add_gain_item(ps, id="default")
     @data[id] ||= Spriteset_EagleHint.new(id)
-    d = @data[id].find_data { |d| d[:item] == ps[:item] }
+    d = @data[id].find_data {|d|d[:item] == ps[:item] && d[:type] == ps[:type] }
     if d
       ps[:amount] = d[:amount] + ps[:amount] 
     else
-      s = @data[id].find_sprite { |s| s.params[:item] == ps[:item] }
+      s = @data[id].find_sprite { |s| s.params[:item] == ps[:item] && 
+        s.params[:type] == ps[:type] }
       ps[:amount] = s.params[:amount] + ps[:amount] if s
     end
     t = ps[:amount]>0 ? ITEM_GAIN_TEXT : ITEM_LOSE_TEXT
@@ -189,6 +191,7 @@ class Game_Party < Game_Unit
       ps = {}
       ps[:item] = "gold"
       ps[:amount] = amount
+      ps[:type] = amount > 0 ? :gain : :lose
       MESSAGE_HINT.add_gain_gold(ps, MESSAGE_HINT::DEF_FUNC_ID)
     end
   end
@@ -207,6 +210,7 @@ class Game_Party < Game_Unit
       ps = {}
       ps[:item] = item
       ps[:amount] = amount
+      ps[:type] = amount > 0 ? :gain : :lose
       MESSAGE_HINT.add_gain_item(ps, MESSAGE_HINT::DEF_FUNC_ID)
     end
   end
