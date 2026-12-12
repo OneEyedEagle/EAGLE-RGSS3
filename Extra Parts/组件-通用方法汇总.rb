@@ -3,9 +3,9 @@
 # 【此插件兼容VX和VX Ace】
 #==============================================================================
 $imported ||= {}
-$imported["EAGLE-CommonMethods"] = "1.1.16"
+$imported["EAGLE-CommonMethods"] = "1.1.17"
 #==============================================================================
-# - 2026.8.22.11 修改错别字
+# - 2026.12.12.19 新增获取事件页
 #==============================================================================
 # - 本插件提供了一系列通用方法，广泛应用于各种插件中
 #---------------------------------------------------------------------------
@@ -148,6 +148,12 @@ $imported["EAGLE-CommonMethods"] = "1.1.16"
 #   → 获取事件页指令列表中开头的注释指令（可能包含多个连续的注释指令）
 #     command_list 为事件页page的list属性，即RPG::Event::Page中的指令数组@list
 #     keep_newline 传入 true 时，将保留编辑器中的换行，否则只导出单行文本
+#
+#  EAGLE_COMMON.get_event_page(mid, eid, pid=0)
+#   → 获取指定事件页
+#     mid 为 数字 ，编辑器中的地图序号（0当前地图，-1公共事件）
+#     eid 为 数字 ，编辑器中的事件序号
+#     pid 为 数字 ，事件编辑器中的页号（0符合出现条件的最大的页号）
 #
 #---------------------------------------------------------------------------
 # 【数据库相关】
@@ -688,6 +694,26 @@ module EAGLE_COMMON
     end
     t
   end
+  #--------------------------------------------------------------------------
+  # ● 获取指定事件页
+  #--------------------------------------------------------------------------
+  def self.get_event_page(mid, eid, pid=0)
+    return $data_common_events[eid] if mid == -1
+    mid = $game_map.map_id if mid == 0
+    map = EAGLE_COMMON.get_map_data(mid)
+    event_data = map.events[eid] rescue return
+    event = Game_Event.new(mid, event_data)
+    page = nil
+    if pid == nil || pid == 0
+      page = event.find_proper_page
+    else
+      page = event.event.pages[pid-1] rescue return
+    end
+    return page
+  end
+end
+class Game_Event
+  attr_reader   :event
 end
 
 #==============================================================================
